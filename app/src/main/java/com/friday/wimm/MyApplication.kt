@@ -5,10 +5,17 @@ import android.app.Application
 import android.content.Context
 import com.friday.wimm.data.database.DatabaseHelper
 import com.friday.wimm.data.model.Transaction
+import com.friday.wimm.data.model.money
 import com.friday.wimm.service.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.concurrent.Executors
+
+internal fun Transaction.paymentFeedback():String? {
+    if (income || source !in listOf("微信","支付宝") || dataSource !in listOf("通知","页面","页面+通知")) return null
+    val shop=merchant.trim().replace(Regex("""\s+""")," ").ifBlank { "商家未识别" }
+    return "$source 已记账 ¥${money(amount)}\n$shop"
+}
 
 class MyApplication : Application() {
     val db by lazy { DatabaseHelper(this) }
@@ -44,7 +51,7 @@ class MyApplication : Application() {
             if (t.transactionNo != null && rows.value.any { it.transactionNo == t.transactionNo }) return@launch
             if (rows.value.any { it.dataSource=="截图" && photoDuplicate(it,t) }) return@launch
             val old = rows.value.firstOrNull { samePayment(it, t) }
-            if (old == null) db.save(t)
+            val savedId = if (old == null) db.save(t)
             else {
                 val merged = old.copy(
                     merchant = old.merchant.ifBlank { t.merchant },
@@ -55,6 +62,11 @@ class MyApplication : Application() {
                 db.save(merged)
             }
             refresh()
+            if (old == null && !t.income) worker.launch {
+                // A payment notification may arrive before the page supplies the merchant.
+                if (t.merchant.isBlank()) delay(1500)
+                rows.value.firstOrNull { it.id==savedId }?.paymentFeedback()?.let(::feedback)
+            }
         } catch (_: Exception) { error.value = "自动记账未保存，请检查存储空间并手动补记" }
     }
 }
