@@ -111,6 +111,12 @@ import com.friday.wimm.service.Guard
             Setting("导出全部账单","CSV",export)
             Text("卸载或清除数据前请先导出。导出文件含个人流水，请妥善保存。",color=muted,fontSize=13.sp)
         }
+        Column(Modifier.fillMaxWidth().background(Color.White,round).padding(17.dp)) {
+            val recent by app.diagnostics.collectAsState()
+            Text("自动记账诊断",fontWeight=FontWeight.Bold,fontSize=18.sp)
+            Text("付款时持续检查。未确认入账会提醒核对，请勿重复付款。仅本机保留最近 10 条状态，不保存页面内容。",color=muted,fontSize=13.sp,modifier=Modifier.padding(vertical=8.dp))
+            Text(recent.ifBlank { "暂无识别记录" },fontSize=13.sp,lineHeight=22.sp)
+        }
         Text("逐风记账  ${packageManager.getPackageInfo(packageName,0).versionName}   ·   无需登录\n基于 Friday / WhereIsMyMoney 修改 · Apache 2.0",color=muted,fontSize=12.sp)
     }
 }

@@ -34,6 +34,7 @@ fun parsePayment(pkg: String, title: String, body: String, page: Boolean = false
     if (!page && pkg == WX && !Regex("^(微信支付|微信收款助手|微信收款商业版|微信|服务通知|微信支付凭证)$").matches(title)) return null
     if (!page && pkg == ALI && !Regex("支付宝|支付成功|支付完成|付款成功|收钱到账|收款|扣款|到账|支付凭证|交易提醒|退款成功").containsMatchIn(title)) return null
     val content=when {
+        pkg==WX && !page -> body.replace("支付完成","支付成功")
         pkg!=ALI -> body
         page -> alipayPageText(body) ?: return null
         else -> body.replace("支付完成","支付成功")
