@@ -61,6 +61,15 @@ import com.friday.wimm.service.Guard
                     })
                 }
                 Text("扫码付款时，若文字不足，短时读取微信付款窗口。图像只在内存中识别，不保存、不上传。",color=muted,fontSize=13.sp)
+                var aliImages by remember { mutableStateOf(app.prefs.getBoolean("aliImages",false)) }
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text("支付宝 · 本机图像识别",Modifier.weight(1f),fontSize=15.sp)
+                    Switch(aliImages,{ on ->
+                        aliImages=on
+                        app.prefs.edit().putBoolean("aliImages",on).apply()
+                    })
+                }
+                Text("支持碰一下和常见支付结果页。仅在结果窗口短时识别，不读取指纹验证页，不保存图片。",color=muted,fontSize=13.sp)
                 if (images && page) {
                     OutlinedButton({
                         app.receiptUntil=SystemClock.elapsedRealtime()+30000

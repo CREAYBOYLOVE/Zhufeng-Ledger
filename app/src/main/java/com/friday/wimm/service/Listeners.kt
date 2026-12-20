@@ -79,12 +79,20 @@ class PaymentNotificationListener : NotificationListenerService() {
     }
 }
 
+internal fun parseResult(pkg:String,body:String,receipt:Boolean):Transaction? = when {
+    pkg==ALI -> parsePayment(ALI,"",body,true)
+    pkg!=WX -> null
+    receipt -> parseQrReceipt(body)
+    else -> parseQrResult(body)
+}
+
 class PaymentAccessibilityService : AccessibilityService() {
     private val app get() = application as MyApplication
     private val handler = Handler(Looper.getMainLooper())
     private val qr = WechatQr()
-    private var qrWindow = -1
-    private var qrUntil = 0L
+    private val alipay = AlipayFlow()
+    private var resultWindow = -1
+    private var resultUntil = 0L
     private var recovering = false
     private var reading = false
     private var nextRead = 0L
@@ -103,24 +111,35 @@ class PaymentAccessibilityService : AccessibilityService() {
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val cls = event.className?.toString().orEmpty()
             val known = resultClass.containsMatchIn(cls) || generic.containsMatchIn(cls)
-            if (known || cls.startsWith("$pkg.") && (cls.endsWith("UI") || cls.endsWith("Activity"))) {
-                // WeChat can send a delayed state change from the previous, covered window.
-                if (qrWindow>=0 && qrWindow!=event.windowId && rootInActiveWindow?.windowId==qrWindow) return
+            if (known || pkg==ALI && cls.endsWith("Activity") ||
+                pkg==WX && cls.startsWith("$pkg.") && (cls.endsWith("UI") || cls.endsWith("Activity"))) {
+                // Ignore a delayed state change from the previous, covered window.
+                if (resultWindow>=0 && resultWindow!=event.windowId && rootInActiveWindow?.windowId==resultWindow) return
+                if (pkg==ALI && cls.startsWith("com.alipay.mobile.verifyidentity.")) {
+                    alipay.visit(cls,SystemClock.elapsedRealtime())
+                    handler.removeMessages(1)
+                    current=""
+                    resultWindow=-1
+                    return
+                }
                 val now = SystemClock.elapsedRealtime()
                 val receipt = pkg==WX && cls.endsWith(".MMWebViewUI") && now<app.receiptUntil
-                val scan = qr.visit(cls,now)
+                val scan = if (pkg==ALI) alipay.visit(cls,now) else {
+                    alipay.reset()
+                    qr.visit(cls,now)
+                }
                 if ((receipt || scan) && event.windowId>=0) {
-                    if (qrWindow!=event.windowId || receipt) {
+                    if (resultWindow!=event.windowId || receipt) {
                         recovering=receipt
                         if (receipt) app.receiptUntil=0
-                        qrWindow=event.windowId
-                        qrUntil=now+if(receipt) 5500 else 30000
+                        resultWindow=event.windowId
+                        resultUntil=now+when { receipt -> 5500; pkg==ALI -> 6000; else -> 30000 }
                         nextRead=now+350
                     }
-                    current=WX
-                } else if (qrWindow!=event.windowId || qrWindow<0) {
-                    qrWindow=-1
-                    current = if (known) pkg else ""
+                    current=pkg
+                } else if (resultWindow!=event.windowId || resultWindow<0) {
+                    resultWindow=-1
+                    current = if (known && !cls.endsWith(".AlipayLogin")) pkg else ""
                     if (current.isEmpty()) last = ""
                 }
                 handler.removeMessages(1)
@@ -134,22 +153,22 @@ class PaymentAccessibilityService : AccessibilityService() {
     private fun inspect(pkg: String) {
         if (pkg != current) return
         val now = SystemClock.elapsedRealtime()
-        val scan = qrWindow>=0
+        val scan = resultWindow>=0
         if (scan) {
-            if (now>qrUntil) {
+            if (now>resultUntil) {
                 if (recovering) android.widget.Toast.makeText(this,"未读到完整扫码单，请检查微信付款详情",android.widget.Toast.LENGTH_SHORT).show()
                 current=""
-                qrWindow=-1
+                resultWindow=-1
                 return
             }
             schedule(pkg,420)
         }
         val root = rootInActiveWindow
         if (root==null) {
-            if (scan) readWindow(now)
+            if (scan) readWindow(pkg,now)
             return
         }
-        if (root.packageName?.toString()!=pkg || (scan && root.windowId!=qrWindow)) return
+        if (root.packageName?.toString()!=pkg || (scan && root.windowId!=resultWindow)) return
         val lines = mutableListOf<String>()
         var visited = 0
         var sensitive = false
@@ -163,25 +182,27 @@ class PaymentAccessibilityService : AccessibilityService() {
             }
         }
         collect(root, 0)
-        if (scan && sensitive) return
+        if (sensitive && (scan || pkg==ALI)) return
         val body = lines.distinct().joinToString("\n")
         if (scan) {
-            val result=if(recovering) parseQrReceipt(body) else parseQrResult(body)
+            if (pkg==ALI && alipayBlocked.containsMatchIn(body)) return
+            val result=parseResult(pkg,body,recovering)
             if (result!=null) accept(pkg,result)
-            else if (!body.contains("密码") && !body.contains("验证码")) readWindow(now)
+            else if (!Regex("密码|验证码|指纹|人脸验证|确认付款|确认支付").containsMatchIn(body)) readWindow(pkg,now)
             return
         }
         if (pkg==WX && isWeChatHistory(body)) return
-        if (!Regex("支付成功|付款成功|转账成功|收款成功|已成功支付|成功付款|支付已完成").containsMatchIn(body)) return
+        if (pkg==WX && !Regex("支付成功|付款成功|转账成功|收款成功|已成功支付|成功付款|支付已完成").containsMatchIn(body)) return
         val t = parsePayment(pkg, "", body, true) ?: return
         accept(pkg,t)
     }
-    private fun readWindow(now:Long) {
-        if (Build.VERSION.SDK_INT<34 || reading || now<nextRead || !app.prefs.getBoolean("qrImages",false)) return
+    private fun readWindow(pkg:String,now:Long) {
+        val preference=if (pkg==ALI) "aliImages" else "qrImages"
+        if (Build.VERSION.SDK_INT<34 || reading || now<nextRead || !app.prefs.getBoolean(preference,false)) return
         reading=true
         nextRead=now+750
-        val window=qrWindow
-        val deadline=qrUntil
+        val window=resultWindow
+        val deadline=resultUntil
         val receipt=recovering
         try {
             takeScreenshotOfWindow(window,mainExecutor,object:TakeScreenshotCallback {
@@ -194,13 +215,13 @@ class PaymentAccessibilityService : AccessibilityService() {
                                 try { raw.copy(Bitmap.Config.ARGB_8888,false) } finally { raw.recycle() }
                             } ?: return@runCatching null
                             val body=recognizeLines(bitmap).joinToString("\n") { it.text.trim() }
-                            if (receipt) parseQrReceipt(body) else parseQrResult(body)
+                            parseResult(pkg,body,receipt)
                         }.getOrNull()
                         withContext(Dispatchers.Main) {
                             reading=false
                             // A completed frame may finish processing just after the user closes the page.
-                            if (transaction!=null && deadline==qrUntil && app.prefs.getBoolean("qrImages",false)) {
-                                if (window==qrWindow || !receipt) accept(WX,transaction)
+                            if (transaction!=null && deadline==resultUntil && app.prefs.getBoolean(preference,false)) {
+                                if (window==resultWindow || !receipt) accept(pkg,transaction)
                             }
                         }
                     }
@@ -209,10 +230,11 @@ class PaymentAccessibilityService : AccessibilityService() {
         } catch (_: SecurityException) { reading=false }
     }
     private fun accept(pkg:String,t:Transaction) {
-        if (qrWindow>=0) {
-            qrUntil=0
+        if (pkg==ALI) alipay.reset()
+        if (resultWindow>=0) {
+            resultUntil=0
             handler.removeMessages(1)
-            qrWindow=-1
+            resultWindow=-1
             current=""
             if (recovering) {
                 app.capture(t)
@@ -228,9 +250,10 @@ class PaymentAccessibilityService : AccessibilityService() {
     }
     override fun onInterrupt() {
         handler.removeCallbacksAndMessages(null)
-        qrUntil=0
+        alipay.reset()
+        resultUntil=0
         current=""
-        qrWindow=-1
+        resultWindow=-1
     }
     override fun onDestroy() {
         onInterrupt()
