@@ -53,14 +53,14 @@ import com.friday.wimm.service.Guard
             if (Build.VERSION.SDK_INT>=34) {
                 var images by remember { mutableStateOf(app.prefs.getBoolean("qrImages",false)) }
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text("微信扫码 · 本机图像识别",Modifier.weight(1f),fontSize=15.sp)
+                    Text("微信支付 · 本机图像识别",Modifier.weight(1f),fontSize=15.sp)
                     Switch(images,{ on ->
                         images=on
                         app.receiptUntil=0
                         app.prefs.edit().putBoolean("qrImages",on).apply()
                     })
                 }
-                Text("扫码付款时，若文字不足，短时读取微信付款窗口。图像只在内存中识别，不保存、不上传。",color=muted,fontSize=13.sp)
+                Text("支持扫码和网页收银台。若文字不足，短时读取微信付款窗口。图像只在内存中识别，不保存、不上传。",color=muted,fontSize=13.sp)
                 var aliImages by remember { mutableStateOf(app.prefs.getBoolean("aliImages",false)) }
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Text("支付宝 · 本机图像识别",Modifier.weight(1f),fontSize=15.sp)
@@ -73,9 +73,9 @@ import com.friday.wimm.service.Guard
                 if (images && page) {
                     OutlinedButton({
                         app.receiptUntil=SystemClock.elapsedRealtime()+30000
-                        toast("请在 30 秒内切回已打开的微信扫码付款详情")
-                    },Modifier.fillMaxWidth()) { Text("补记一笔微信扫码单") }
-                    Text("漏记时先在微信打开扫码单详情，切回此处点补记，再切回微信。仅读取下一个微信网页窗口，按原时间查重。",color=muted,fontSize=13.sp)
+                        toast("请在 30 秒内切回已打开的微信付款详情")
+                    },Modifier.fillMaxWidth()) { Text("补记一笔微信付款") }
+                    Text("漏记时先在微信打开付款详情，切回此处点补记，再切回微信。仅读取下一个微信网页窗口，按原时间查重。",color=muted,fontSize=13.sp)
                 }
             }
             HorizontalDivider(color=paper)

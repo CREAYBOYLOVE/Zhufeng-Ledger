@@ -124,7 +124,10 @@ class PaymentAccessibilityService : AccessibilityService() {
                 }
                 val now = SystemClock.elapsedRealtime()
                 val receipt = pkg==WX && cls.endsWith(".MMWebViewUI") && now<app.receiptUntil
-                val scan = if (pkg==ALI) alipay.visit(cls,now) else {
+                val scan = if (pkg==ALI) {
+                    qr.reset()
+                    alipay.visit(cls,now)
+                } else {
                     alipay.reset()
                     qr.visit(cls,now)
                 }
@@ -156,7 +159,7 @@ class PaymentAccessibilityService : AccessibilityService() {
         val scan = resultWindow>=0
         if (scan) {
             if (now>resultUntil) {
-                if (recovering) android.widget.Toast.makeText(this,"未读到完整扫码单，请检查微信付款详情",android.widget.Toast.LENGTH_SHORT).show()
+                if (recovering) android.widget.Toast.makeText(this,"未读到完整账单，请检查微信付款详情",android.widget.Toast.LENGTH_SHORT).show()
                 current=""
                 resultWindow=-1
                 return
@@ -230,7 +233,7 @@ class PaymentAccessibilityService : AccessibilityService() {
         } catch (_: SecurityException) { reading=false }
     }
     private fun accept(pkg:String,t:Transaction) {
-        if (pkg==ALI) alipay.reset()
+        if (pkg==ALI) alipay.reset() else qr.reset()
         if (resultWindow>=0) {
             resultUntil=0
             handler.removeMessages(1)
@@ -250,6 +253,7 @@ class PaymentAccessibilityService : AccessibilityService() {
     }
     override fun onInterrupt() {
         handler.removeCallbacksAndMessages(null)
+        qr.reset()
         alipay.reset()
         resultUntil=0
         current=""
