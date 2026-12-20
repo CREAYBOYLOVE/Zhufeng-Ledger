@@ -1,0 +1,12 @@
+Zhufeng Ledger / 逐风记账
+
+Based on WhereIsMyMoney by FridayKoi
+Copyright 2025 Friday
+https://github.com/FridayKoi/WhereIsMyMoney
+Upstream revision e29ae0315fd66605057cd86c29466bd0b048b8e0
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+This personal adaptation modifies the transaction model, SQLite storage,
+notification and accessibility recognition, and Android UI. It adds local
+screenshot recognition, duplicate detection, spreadsheet import, CSV export,
+and background service status. It is maintained independently of upstream.
