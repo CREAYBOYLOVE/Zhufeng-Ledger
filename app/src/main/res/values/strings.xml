@@ -1,4 +1,4 @@
 <resources>
     <string name="app_name">逐风记账</string>
-    <string name="desc">只在微信、支付宝中识别付款完成页，提取金额和商户到本机账本。不会点击、代付或截图，不上传任何内容。可随时关闭。</string>
+    <string name="desc">识别微信和支付宝付款结果。开启图像识别后，在微信扫码流程或主动补记时读取对应窗口，在本机识别，不保存图片、不上传、不代付。</string>
 </resources>

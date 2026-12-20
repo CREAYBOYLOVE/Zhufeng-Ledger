@@ -46,10 +46,29 @@ import com.friday.wimm.service.Guard
         Text("设置",Modifier.padding(top=18.dp),fontWeight=FontWeight.Bold,fontSize=23.sp)
         Column(Modifier.fillMaxWidth().background(Color.White,round).padding(17.dp,16.dp)) {
             Text("自动记账",fontWeight=FontWeight.Bold,fontSize=18.sp)
-            Text("系统授权范围较广。仅处理微信、支付宝的支付通知和结果页面，不截图、不代付，数据留在本机。关闭下方两项系统授权即可停止识别。",
+            Text("系统授权范围较广。仅处理微信、支付宝的支付通知和支付页面，不代付，数据留在本机。关闭下方两项系统授权即可停止识别。",
                 color=muted,fontSize=13.sp,lineHeight=20.sp,modifier=Modifier.padding(top=8.dp))
             Setting("通知使用权",if(notify) "已连接" else "未连接") {open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}
             Setting("无障碍 · 支付成功页",if(page) "已连接" else "未连接") {open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}
+            if (Build.VERSION.SDK_INT>=34) {
+                var images by remember { mutableStateOf(app.prefs.getBoolean("qrImages",false)) }
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text("微信扫码 · 本机图像识别",Modifier.weight(1f),fontSize=15.sp)
+                    Switch(images,{ on ->
+                        images=on
+                        app.receiptUntil=0
+                        app.prefs.edit().putBoolean("qrImages",on).apply()
+                    })
+                }
+                Text("扫码付款时，若文字不足，短时读取微信付款窗口。图像只在内存中识别，不保存、不上传。",color=muted,fontSize=13.sp)
+                if (images && page) {
+                    OutlinedButton({
+                        app.receiptUntil=SystemClock.elapsedRealtime()+30000
+                        toast("请在 30 秒内切回已打开的微信扫码付款详情")
+                    },Modifier.fillMaxWidth()) { Text("补记一笔微信扫码单") }
+                    Text("漏记时先在微信打开扫码单详情，切回此处点补记，再切回微信。仅读取下一个微信网页窗口，按原时间查重。",color=muted,fontSize=13.sp)
+                }
+            }
             HorizontalDivider(color=paper)
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text("常驻后台",Modifier.weight(1f),fontSize=15.sp)

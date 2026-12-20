@@ -6,13 +6,13 @@
 
 本项目仅供个人使用，维护者不将其用于任何商业用途。源码沿用 [Apache License 2.0](LICENSE)。
 
-[下载 Android 安装包](https://github.com/CREAYBOYLOVE/Zhufeng-Ledger/releases/latest/download/Zhufeng-1.3.apk) · [使用指南](docs/使用指南.md) · [版本记录](CHANGELOG.md)
+[下载 Android 安装包](https://github.com/CREAYBOYLOVE/Zhufeng-Ledger/releases/latest) · [使用指南](docs/使用指南.md) · [版本记录](CHANGELOG.md)
 
 ## 日常使用
 
 | 想做什么 | 怎么操作 |
 | --- | --- |
-| 付款后自动记账 | 在「设置」开启通知使用权和无障碍服务，确认两项都显示已连接。 |
+| 付款后自动记账 | 在「设置」开启通知使用权和无障碍服务，确认两项都显示已连接。Android 14 起可按需开启「微信扫码 · 本机图像识别」，仅读取相应窗口，不保存图片。 |
 | 批量补记 | 在「明细」点「识别账单」，选微信或支付宝的账单列表截图。应用会筛掉疑似重复项，核对后点「记入」。 |
 | 查看收支 | 在「图表」切换月视图或年视图，查看分类和趋势。红色代表支出，蓝色代表收入。 |
 | 修改记录 | 点开一笔明细，可更正金额、商家或分类。需要手动补记时点「记一笔」。 |

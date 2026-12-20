@@ -66,6 +66,10 @@ private fun readLines(data: ByteArray,width:Int): List<BillLine> {
         opts.inSampleSize *= 2
     val raw = requireNotNull(BitmapFactory.decodeByteArray(data,0,data.size,opts))
     val bitmap = if(raw.width<=width) raw else android.graphics.Bitmap.createScaledBitmap(raw,width,raw.height*width/raw.width,true).also { raw.recycle() }
+    return recognizeLines(bitmap)
+}
+
+internal fun recognizeLines(bitmap:android.graphics.Bitmap):List<BillLine> {
     val recognizer = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
     return try {
         val result = Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap,0)),40,TimeUnit.SECONDS)

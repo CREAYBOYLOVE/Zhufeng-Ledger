@@ -17,6 +17,7 @@ class MyApplication : Application() {
     val rows = MutableStateFlow<List<Transaction>>(emptyList())
     val notifications = MutableStateFlow(false)
     var listenerDisconnectedAt = 0L
+    var receiptUntil = 0L
     val pages = MutableStateFlow(false)
     val guard = MutableStateFlow(false)
     val error = MutableStateFlow("")
@@ -25,8 +26,21 @@ class MyApplication : Application() {
         worker.launch { refresh() }
     }
     fun refresh() { rows.value = db.getAllTransactions() }
+    private fun feedback(message:String) {
+        mainExecutor.execute { android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_SHORT).show() }
+    }
     fun capture(t: Transaction) = worker.launch {
         try {
+            if (t.dataSource=="截图") {
+                if (rows.value.any { photoDuplicate(it,t) }) {
+                    feedback("这笔已在账本中，没有重复记入")
+                    return@launch
+                }
+                db.save(t)
+                refresh()
+                feedback("已按微信原付款时间补记一笔")
+                return@launch
+            }
             if (t.transactionNo != null && rows.value.any { it.transactionNo == t.transactionNo }) return@launch
             if (rows.value.any { it.dataSource=="截图" && photoDuplicate(it,t) }) return@launch
             val old = rows.value.firstOrNull { samePayment(it, t) }
