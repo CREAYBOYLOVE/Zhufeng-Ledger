@@ -69,7 +69,7 @@ import com.friday.wimm.service.Guard
                         app.prefs.edit().putBoolean("aliImages",on).apply()
                     })
                 }
-                Text("支持碰一下和常见支付结果页。仅在结果窗口短时识别，不读取指纹验证页，不保存图片。",color=muted,fontSize=13.sp)
+                Text("支持付款码、碰一下和扫一扫的付款结果。跳过出码、相机和指纹验证页。图像仅在本机内存中处理。",color=muted,fontSize=13.sp)
                 if (images && page) {
                     OutlinedButton({
                         app.receiptUntil=SystemClock.elapsedRealtime()+30000

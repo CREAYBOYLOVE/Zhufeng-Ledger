@@ -32,14 +32,14 @@ fun shopCategory(merchant:String) = categories.entries.firstOrNull { Regex(it.va
 fun parsePayment(pkg: String, title: String, body: String, page: Boolean = false): Transaction? {
     if (pkg !in packages) return null
     if (!page && pkg == WX && !Regex("^(微信支付|微信收款助手|微信收款商业版|微信|服务通知|微信支付凭证)$").matches(title)) return null
-    if (!page && pkg == ALI && !Regex("支付宝|支付成功|支付完成|付款成功|收钱到账|收款|扣款|到账|支付凭证|交易提醒|退款成功").containsMatchIn(title)) return null
+    if (!page && pkg == ALI && !Regex("支付宝|支付成功|支付完成|付款成功|付款完成|消费成功|收钱到账|收款|扣款|到账|支付凭证|交易提醒|退款成功").containsMatchIn(title)) return null
     val content=when {
         pkg==WX && !page -> body.replace("支付完成","支付成功")
         pkg!=ALI -> body
         page -> alipayPageText(body) ?: return null
-        else -> body.replace("支付完成","支付成功")
+        else -> body.replace("支付完成","支付成功").replace("付款完成","付款成功")
     }
-    val heading=if (pkg==ALI) title.replace("支付完成","支付成功") else title
+    val heading=if (pkg==ALI) title.replace("支付完成","支付成功").replace("付款完成","付款成功") else title
     val text = "$heading\n$content".trim().replace(Regex("""(?<=\d)[,，](?=\d{3}(?:\D|$))"""), "")
     if (ignore.containsMatchIn(text)) return null
     val income = incoming.containsMatchIn(text)
@@ -57,7 +57,7 @@ fun parsePayment(pkg: String, title: String, body: String, page: Boolean = false
         ?.substringBefore("  ")?.replace(Regex("""\s+(?:付款方式|支付方式|金额|订单号|商品|实付|交易时间|\d+\.\d+元).*"""),"")?.trim()
     val recipient = if (page && pkg==ALI) Regex("""(?m)^付给[：: \t]*([^\n¥￥]{1,45})$""").find(text)?.groupValues?.get(1) else null
     val merchant = explicit ?: recipient ?: if (page) text.lines().take(10).map { it.trim() }.firstOrNull {
-        it.length in 2..38 && it.contains(Regex("[一-龥a-zA-Z]")) &&
+        it.length in 2..38 && it!="实付" && it.contains(Regex("[一-龥a-zA-Z]")) &&
             !Regex("支付|成功|付款|完成|返回|零钱|银行|信用卡|余额|优惠|积分|到账|订单|转账|领取|收款|详情|推荐|广告|[¥￥：:]|元$|立即|服务|更多|查看").containsMatchIn(it)
     }.orEmpty() else ""
     val category = when {

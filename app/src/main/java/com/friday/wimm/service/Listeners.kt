@@ -132,13 +132,16 @@ class PaymentAccessibilityService : AccessibilityService() {
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val cls=event.className?.toString().orEmpty()
             if (cls.endsWith("Activity") || cls.endsWith("UI") || privateClass.containsMatchIn(cls) ||
+                pkg==ALI && cls.substringBefore('$').endsWith("Activity") ||
                 resultClass.containsMatchIn(cls) || containerClass.containsMatchIn(cls)) {
                 val id=event.windowId
                 val recovery=pkg==WX && cls.endsWith(".MMWebViewUI") && SystemClock.elapsedRealtime()<app.receiptUntil
                 if (recovery || windowId!=id || cls!=windowClass || pkg!=windowPackage) {
                     // A state event can arrive before the previous root is replaced.
                     // The code entry can be gone by the first root lookup. Only use its class.
-                    if (cls!=WX_CODE_ENTRY && cls!=WX_CODE_RESULT && id!=windowId && windowId>=0 && rootInActiveWindow?.windowId==windowId) {
+                    val aliTransition=pkg==ALI && (skipAlipayWindow(cls) || aliResultWindow(cls) ||
+                        cls in aliCashiers || privateClass.containsMatchIn(cls))
+                    if (!aliTransition && cls!=WX_CODE_ENTRY && cls!=WX_CODE_RESULT && id!=windowId && windowId>=0 && rootInActiveWindow?.windowId==windowId) {
                         handler.postDelayed({
                             if (windowId!=id && rootInActiveWindow?.windowId==id) {
                                 openWindow(pkg,cls,id)
@@ -176,15 +179,20 @@ class PaymentAccessibilityService : AccessibilityService() {
             qr.visit(cls,now)
         }
         if (privateClass.containsMatchIn(cls)) return
+        if (pkg==ALI && skipAlipayWindow(cls)) {
+            if (cls in aliCodeWindows || cls==ALI_SCANNER) last=""
+            return
+        }
         if (pkg==WX && (cls==WX_CODE_ENTRY || cls==WX_FRAGMENT && !scan)) return
         val codeResult=pkg==WX && cls==WX_CODE_RESULT && scan
         val monitor=app.monitors.getValue(pkg)
-        if (!receipt && !scan && !watchText(cls,monitor.active(now))) return
+        val cashier=cashierClass.containsMatchIn(cls) || pkg==ALI && cls in aliCashiers
+        if (!receipt && !scan && !cashier && !watchText(cls,monitor.active(now))) return
         current=pkg
         if (receipt) {
             app.receiptUntil=0
             recovering=true
-        } else if (cashierClass.containsMatchIn(cls) && !scan) {
+        } else if (cashier && !scan) {
             checkoutSeen=true
             if (app.expect(pkg,false)) last=""
             pollingUntil=monitor.until
@@ -194,6 +202,11 @@ class PaymentAccessibilityService : AccessibilityService() {
                 if (codeResult) {
                     last=""
                     app.trace(pkg,"付款码已跳转，检查结果")
+                }
+                if (pkg==ALI) when (cls) {
+                    in aliCodeResults -> app.trace(pkg,"检查付款码结果")
+                    ALI_SCAN_RESULT -> app.trace(pkg,"检查扫码付款结果")
+                    ALI_NFC_RESULT -> app.trace(pkg,"检查碰一下结果")
                 }
                 app.expect(pkg,true)
                 signalled=true
