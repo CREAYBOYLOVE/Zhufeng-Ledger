@@ -79,10 +79,11 @@ class PaymentNotificationListener : NotificationListenerService() {
     }
 }
 
-internal fun parseResult(pkg:String,body:String,receipt:Boolean):Transaction? {
+internal fun parseResult(pkg:String,body:String,receipt:Boolean,codeResult:Boolean=false):Transaction? {
     if (pkg==WX && receipt) return parseQrReceipt(body)
     val text=normalizeStatus(body)
     if (sensitiveText.containsMatchIn(text) || cancelled.containsMatchIn(text)) return null
+    if (pkg==WX && codeResult) return parseQrResult(text)
     return when (pkg) {
         ALI -> parsePayment(ALI,"",text,true)
         WX -> if (Regex("收款成功|转账成功").containsMatchIn(text) && !isWeChatHistory(text))
@@ -92,9 +93,10 @@ internal fun parseResult(pkg:String,body:String,receipt:Boolean):Transaction? {
 }
 
 // Alternate sizes on WeChat when a frame is inconclusive. Keep receipts at native size.
-internal fun paymentImageText(bitmap:Bitmap,compact:Boolean):String {
-    val input=if (compact && bitmap.width>800) {
-        Bitmap.createScaledBitmap(bitmap,800,bitmap.height*800/bitmap.width,true).also { bitmap.recycle() }
+internal fun paymentImageText(bitmap:Bitmap,compact:Boolean,codeResult:Boolean=false):String {
+    val width=if (codeResult) 840 else 800
+    val input=if (compact && bitmap.width>width) {
+        Bitmap.createScaledBitmap(bitmap,width,bitmap.height*width/bitmap.width,true).also { bitmap.recycle() }
     } else bitmap
     return recognizeLines(input).joinToString("\n") { it.text.trim() }
 }
@@ -135,7 +137,8 @@ class PaymentAccessibilityService : AccessibilityService() {
                 val recovery=pkg==WX && cls.endsWith(".MMWebViewUI") && SystemClock.elapsedRealtime()<app.receiptUntil
                 if (recovery || windowId!=id || cls!=windowClass || pkg!=windowPackage) {
                     // A state event can arrive before the previous root is replaced.
-                    if (id!=windowId && windowId>=0 && rootInActiveWindow?.windowId==windowId) {
+                    // The code entry can be gone by the first root lookup. Only use its class.
+                    if (cls!=WX_CODE_ENTRY && cls!=WX_CODE_RESULT && id!=windowId && windowId>=0 && rootInActiveWindow?.windowId==windowId) {
                         handler.postDelayed({
                             if (windowId!=id && rootInActiveWindow?.windowId==id) {
                                 openWindow(pkg,cls,id)
@@ -173,6 +176,8 @@ class PaymentAccessibilityService : AccessibilityService() {
             qr.visit(cls,now)
         }
         if (privateClass.containsMatchIn(cls)) return
+        if (pkg==WX && (cls==WX_CODE_ENTRY || cls==WX_FRAGMENT && !scan)) return
+        val codeResult=pkg==WX && cls==WX_CODE_RESULT && scan
         val monitor=app.monitors.getValue(pkg)
         if (!receipt && !scan && !watchText(cls,monitor.active(now))) return
         current=pkg
@@ -185,7 +190,11 @@ class PaymentAccessibilityService : AccessibilityService() {
             pollingUntil=monitor.until
         } else if (scan || resultClass.containsMatchIn(cls)) {
             // The scanner can open an unrelated mini app. It alone isn't a checkout.
-            if (monitor.active(now) || pkg==ALI || resultClass.containsMatchIn(cls)) {
+            if (codeResult || monitor.active(now) || pkg==ALI || resultClass.containsMatchIn(cls)) {
+                if (codeResult) {
+                    last=""
+                    app.trace(pkg,"付款码已跳转，检查结果")
+                }
                 app.expect(pkg,true)
                 signalled=true
             }
@@ -254,7 +263,7 @@ class PaymentAccessibilityService : AccessibilityService() {
             }
             if (progressText.containsMatchIn(body) || (pkg==ALI && alipayBlocked.containsMatchIn(body))) return
         }
-        val result=parseResult(pkg,body,recovering)
+        val result=parseResult(pkg,body,recovering,windowClass==WX_CODE_RESULT)
         if (result!=null) accept(pkg,result)
         else if (scan) readWindow(pkg,now)
     }
@@ -276,6 +285,7 @@ class PaymentAccessibilityService : AccessibilityService() {
         val window=resultWindow
         val deadline=resultUntil
         val receipt=recovering
+        val codeResult=windowClass==WX_CODE_RESULT
         try {
             takeScreenshotOfWindow(window,mainExecutor,object:TakeScreenshotCallback {
                 override fun onFailure(errorCode:Int) { failedImage(pkg,window) }
@@ -289,9 +299,9 @@ class PaymentAccessibilityService : AccessibilityService() {
                                 val raw=Bitmap.wrapHardwareBuffer(buffer,result.colorSpace) ?: return@use null
                                 try { raw.copy(Bitmap.Config.ARGB_8888,false) } finally { raw.recycle() }
                             } ?: return@runCatching null
-                            val body=paymentImageText(bitmap,compact)
+                            val body=paymentImageText(bitmap,compact,codeResult)
                             aborted=!receipt && cancelled.containsMatchIn(body)
-                            parseResult(pkg,body,receipt)
+                            parseResult(pkg,body,receipt,codeResult)
                         }.getOrNull()
                         withContext(Dispatchers.Main) {
                             reading=false

@@ -3,24 +3,42 @@ package com.friday.wimm.service
 import com.friday.wimm.data.model.*
 import java.time.LocalDateTime
 
-// WeChat also uses this activity outside payments. Require the preceding QR cashier.
+internal const val WX_CODE_ENTRY="com.tencent.mm.plugin.offline.ui.WalletOfflineEntranceUI"
+internal const val WX_FRAGMENT="com.tencent.mm.framework.app.UIPageFragmentActivity"
+internal const val WX_CODE_RESULT="com.tencent.mm.plugin.lite.ui.WxaLiteAppLiteUI"
+
+// The shared fragment shows a live code in one flow and a result in the other.
 internal class WechatQr {
     private var until=0L
+    private var codeUntil=0L
     private var scannedUntil=0L
     private var webUntil=0L
     private var scannedWeb=false
     fun reset() {
         until=0
+        codeUntil=0
         scannedUntil=0
         webUntil=0
         scannedWeb=false
     }
     fun visit(cls:String, now:Long):Boolean {
         when(cls) {
+            WX_CODE_ENTRY -> {
+                reset()
+                codeUntil=now+90000
+            }
+            WX_CODE_RESULT -> {
+                val expected=now<codeUntil
+                reset()
+                return expected
+            }
             "com.tencent.mm.plugin.remittance.ui.RemittanceAdapterUI",
             "com.tencent.mm.plugin.remittance.ui.RemittanceBusiUI",
-            "com.tencent.mm.plugin.remittance.ui.RemittanceUI" -> until=now+90000
-            "com.tencent.mm.framework.app.UIPageFragmentActivity" -> return now<until
+            "com.tencent.mm.plugin.remittance.ui.RemittanceUI" -> {
+                reset()
+                until=now+90000
+            }
+            WX_FRAGMENT -> return now<until
             "com.tencent.mm.plugin.scanner.ui.BaseScanUI" -> {
                 reset()
                 scannedUntil=now+15000

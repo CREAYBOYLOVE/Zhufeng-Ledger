@@ -60,7 +60,7 @@ import com.friday.wimm.service.Guard
                         app.prefs.edit().putBoolean("qrImages",on).apply()
                     })
                 }
-                Text("支持扫码和网页收银台。若文字不足，短时读取微信付款窗口。图像只在内存中识别，不保存、不上传。",color=muted,fontSize=13.sp)
+                Text("支持扫码、网页收银台和商家扫付款码。出示付款码时只识别跳转后的结果窗口。图像仅在本机内存中处理。",color=muted,fontSize=13.sp)
                 var aliImages by remember { mutableStateOf(app.prefs.getBoolean("aliImages",false)) }
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Text("支付宝 · 本机图像识别",Modifier.weight(1f),fontSize=15.sp)
