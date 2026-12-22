@@ -11,8 +11,8 @@ android {
         applicationId = "cn.qingzhang.local"
         minSdk = 29
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.8.3"
+        versionCode = 13
+        versionName = "1.8.4"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

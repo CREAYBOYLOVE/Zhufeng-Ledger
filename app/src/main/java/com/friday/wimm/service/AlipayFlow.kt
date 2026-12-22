@@ -90,7 +90,6 @@ internal fun codeResultVisible(body:String)=
         !progressText.containsMatchIn(body) && !cancelled.containsMatchIn(body) &&
         (paid.containsMatchIn(body) || "交易成功" in body || "付款完成" in body || "完成" in body.lines())
 private val decimal=Regex("""[Yy]?\s*(?:\d{1,3}(?:,\d{3})+|\d{1,9})\.\d{2}""")
-private val splitPrice=Regex("""(?<=\d)\s*\.\s*(?=\d{2}(?:元|\s|$))""")
 private val otherPrice=Regex("""(?m)^[ \t]*(?:订单金额|訂單金額|原价|優惠券|优惠券|已优惠|优惠金额|券|立减)[：:\s]*[-−]?[¥￥]?\s*\d+(?:\.\d{1,2})?元?[ \t]*$""")
 
 internal fun alipayPageText(body:String):String? {
