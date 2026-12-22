@@ -18,6 +18,7 @@ private val amounts = listOf(
     Regex("""(?:支付成功|付款成功|已支付|已付款|成功支付|已到账|收款到账|收款成功|退款成功|扣款成功|转账成功)[：:\s]*(\d{1,9}\.\d{1,2})(?=\s|$)""")
 )
 private val secondaryAmount = Regex("""(?:可用余额|账户余额|余额[：:]|已优惠|优惠券|立减|原价|广告)[^，,。\n；;]*""")
+private val notShop=Regex("其他|未知|未知商家|商家未识别|未识别|商家|商户|商家名称|收款方|完成|实付|实付金额|花呗|蚂蚁森林|现金红包|付款方式|支付方式|支付成功|付款成功|[\\s*＊—-]+|[¥￥]?[0-9.,]+元?")
 private val names = listOf(
     Regex("""(?:商户全称|商户名称|商家名称|商户简称|收款方|收款商家|收款人|付款人|交易对方|商家|商户|付款给|支付给|转账给)[：:\s]+([^，,。\n|；;¥￥]{1,64})"""),
     Regex("""(?:向|在|给)\s*([^\n，,。]{1,45}?)\s*(?:成功)?(?:支付|付款|消费|转账|付钱)"""),
@@ -56,10 +57,11 @@ fun parsePayment(pkg: String, title: String, body: String, page: Boolean = false
     val explicit = names.firstNotNullOfOrNull { it.find(text)?.groupValues?.get(1) }
         ?.substringBefore("  ")?.replace(Regex("""\s+(?:付款方式|支付方式|金额|订单号|商品|实付|交易时间|\d+\.\d+元).*"""),"")?.trim()
     val recipient = if (page && pkg==ALI) Regex("""(?m)^付给[：: \t]*([^\n¥￥]{1,45})$""").find(text)?.groupValues?.get(1) else null
-    val merchant = explicit ?: recipient ?: if (page) text.lines().take(10).map { it.trim() }.firstOrNull {
-        it.length in 2..38 && it!="实付" && it.contains(Regex("[一-龥a-zA-Z]")) &&
+    val candidate = explicit ?: recipient ?: if (page) text.lines().take(10).map { it.trim() }.firstOrNull {
+        it.length in 2..38 && !notShop.matches(it) && it.contains(Regex("[一-龥a-zA-Z]")) &&
             !Regex("支付|成功|付款|完成|返回|零钱|银行|信用卡|余额|优惠|积分|到账|订单|转账|领取|收款|详情|推荐|广告|[¥￥：:]|元$|立即|服务|更多|查看").containsMatchIn(it)
     }.orEmpty() else ""
+    val merchant=if (!income && (candidate.isBlank() || notShop.matches(candidate))) "其他" else candidate
     val category = when {
         text.contains("退款") -> "退款"
         text.contains("转账") -> "转账"
@@ -78,6 +80,6 @@ fun samePayment(a: Transaction, b: Transaction): Boolean {
     if (a.transactionNo != null && b.transactionNo != null &&
         a.transactionNo.substringBeforeLast('-') != b.transactionNo.substringBeforeLast('-')) return false
     val delta = kotlin.math.abs(Duration.between(LocalDateTime.parse(a.created, stamp), LocalDateTime.parse(b.created, stamp)).seconds)
-    val compatible = a.merchant.isBlank() || b.merchant.isBlank() || a.merchant.contains(b.merchant) || b.merchant.contains(a.merchant)
+    val compatible = a.unknownMerchant || b.unknownMerchant || a.merchant.contains(b.merchant) || b.merchant.contains(a.merchant)
     return compatible && delta <= if (a.dataSource.contains(b.dataSource)) 3 else 50
 }

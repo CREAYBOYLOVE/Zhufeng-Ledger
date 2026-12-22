@@ -16,7 +16,7 @@ fun photoDuplicate(a: Transaction, b: Transaction): Boolean {
     if (a.source=="手记" || b.source=="手记") return sameShop
     if (a.timestamp.take(16) == b.timestamp.take(16)) return true
     if (a.dataSource=="截图" && b.dataSource=="截图") return false
-    return sameShop && kotlin.math.abs(Duration.between(LocalDateTime.parse(a.timestamp,stamp),
+    return (sameShop || a.unknownMerchant || b.unknownMerchant) && kotlin.math.abs(Duration.between(LocalDateTime.parse(a.timestamp,stamp),
         LocalDateTime.parse(b.timestamp,stamp)).seconds) <= 120
 }
 

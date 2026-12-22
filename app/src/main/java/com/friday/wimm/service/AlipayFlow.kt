@@ -28,13 +28,22 @@ internal fun aliResultWindow(cls:String)=cls==ALI_NFC_RESULT || cls==ALI_SCAN_RE
 
 // Alipay uses the same web container for bills, mini programs and the return from checkout.
 internal class AlipayFlow {
+    private var codeUntil=0L
+    var fromCode=false
+        private set
     private var cashierUntil=0L
     private var verifying=false
     private var returnUntil=0L
 
     fun visit(cls:String, now:Long):Boolean {
         val inCheckout=now<cashierUntil
+        fromCode=now<codeUntil && cls=="com.alipay.android.msp.ui.views.MspContainerActivity"
+        codeUntil=0
         when {
+            cls in aliCodeWindows -> {
+                reset()
+                codeUntil=now+90000
+            }
             aliResultWindow(cls) -> {
                 reset()
                 return true
@@ -48,7 +57,7 @@ internal class AlipayFlow {
                     else -> 0
                 }
                 verifying=false
-                return returned && cls.endsWith(".MspContainerActivity")
+                return fromCode || returned && cls.endsWith(".MspContainerActivity")
             }
             cls.startsWith("com.alipay.mobile.verifyidentity.") -> {
                 verifying=inCheckout
@@ -66,6 +75,8 @@ internal class AlipayFlow {
     }
 
     fun reset() {
+        codeUntil=0
+        fromCode=false
         cashierUntil=0L
         returnUntil=0L
         verifying=false
@@ -74,12 +85,19 @@ internal class AlipayFlow {
 
 internal val alipayBlocked=Regex("展示付款码|出示付款码|付款码自动刷新|刷新付款码|付款码数字|请勿截屏|支付时间|交易时间|交易单号|交易记录|订单编号|订单详情|交易号|账单记录|历史订单|创建时间|支付流水|我的账单|全部账单|付款时间|退还|退款中|指纹|密码|验证码|请确认|待付款|待支付|未完成|失败|取消|未成功|未能|不成功")
 private val paid=Regex("支付成功|付款成功|支付已完成|支付完成|已成功支付|成功付款|成功支付|扣款成功|消费成功|已向[^\\n]{1,45}(?:支付|付款)")
+internal fun codeResultVisible(body:String)=
+    !alipayBlocked.containsMatchIn(body) && !sensitiveText.containsMatchIn(body) &&
+        !progressText.containsMatchIn(body) && !cancelled.containsMatchIn(body) &&
+        (paid.containsMatchIn(body) || "交易成功" in body || "付款完成" in body || "完成" in body.lines())
 private val decimal=Regex("""[Yy]?\s*(?:\d{1,3}(?:,\d{3})+|\d{1,9})\.\d{2}""")
+private val splitPrice=Regex("""(?<=\d)\s*\.\s*(?=\d{2}(?:元|\s|$))""")
+private val otherPrice=Regex("""(?m)^[ \t]*(?:订单金额|訂單金額|原价|優惠券|优惠券|已优惠|优惠金额|券|立减)[：:\s]*[-−]?[¥￥]?\s*\d+(?:\.\d{1,2})?元?[ \t]*$""")
 
 internal fun alipayPageText(body:String):String? {
     if (alipayBlocked.containsMatchIn(body)) return null
-    val normalized=body.replace("付款完成","付款成功")
-    val lines=normalized.replace("．",".").replace("給","给").lines().map { it.trim() }.filter { it.isNotBlank() }
+    val normalized=body.replace("付款完成","付款成功").replace("．",".").replace("給","给")
+    val prices=splitPrice.replace(normalized,".")
+    val lines=otherPrice.replace(prices,"").lines().map { it.trim() }.filter { it.isNotBlank() }
     if (!paid.containsMatchIn(normalized)) {
         return body.takeIf { Regex("转账成功|收款成功").containsMatchIn(it) }
     }

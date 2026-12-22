@@ -1,5 +1,11 @@
 # 更新日志
 
+## 1.8.3 · 缺少商家时先记金额
+
+- 微信和支付宝自动记账时，确认支出且实付金额明确就先保存。缺少店名时商家写为「其他」。后续识别到同一笔付款的店名时，更新原记录。
+- 支持支付宝从付款码直接跳到收银台结果的路径。改进小数拆行、订单金额与优惠券同时出现时的识别。付款状态或金额不明确时仍会跳过。
+- 设置中区分「去开启」「已授权，待连接」和「已连接」。增加通知使用权直达入口、授权受限提示和通知监听重连。
+
 ## [1.8.2](https://github.com/CREAYBOYLOVE/Zhufeng-Ledger/releases/tag/v1.8.2) · 支付宝付款码、碰一下和扫一扫
 
 [下载 1.8.2 APK](https://github.com/CREAYBOYLOVE/Zhufeng-Ledger/releases/download/v1.8.2/Zhufeng-1.8.2.apk) · [对比 1.8 以来的代码改动](https://github.com/CREAYBOYLOVE/Zhufeng-Ledger/compare/v1.8...v1.8.2)

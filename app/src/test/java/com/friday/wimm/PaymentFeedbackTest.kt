@@ -13,7 +13,7 @@ class PaymentFeedbackTest {
             merchant="街角便利店",dataSource="通知").paymentFeedback())
     }
     @Test fun merchantCanArriveLater() {
-        assertEquals("微信 已记账 ¥6.00\n商家未识别",payment.copy(merchant="  ").paymentFeedback())
+        assertEquals("微信 已记账 ¥6.00\n其他",payment.copy(merchant="  ").paymentFeedback())
         assertEquals("微信 已记账 ¥6.00\n春风 小吃",payment.copy(merchant=" 春风\n小吃 ",dataSource="页面+通知").paymentFeedback())
     }
     @Test fun onlyAutomaticExpenses() {

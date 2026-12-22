@@ -1,10 +1,12 @@
 package com.friday.wimm
 
+import android.content.ComponentName
 import android.content.Intent
 import android.app.NotificationManager
 import android.net.Uri
 import android.os.*
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.*
@@ -19,11 +21,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import com.friday.wimm.data.model.Transaction
 import com.friday.wimm.service.Guard
+import com.friday.wimm.service.PaymentAccessibilityService
+import com.friday.wimm.service.PaymentNotificationListener
+
+internal fun listenerStatus(connected:Boolean,enabled:Boolean)=when {
+    connected -> "已连接"
+    enabled -> "已授权，待连接"
+    else -> "去开启"
+}
 
 @Composable private fun Setting(name:String,status:String,action:()->Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick=action).padding(vertical=17.dp),verticalAlignment=Alignment.CenterVertically) {
         Text(name,Modifier.weight(1f),fontSize=15.sp)
-        Text(status,color=if(status=="未连接") red else blue,fontSize=13.sp)
+        Text(status,color=if(status=="去开启" || status=="已授权，待连接") red else blue,fontSize=13.sp)
         Icon(Icons.Rounded.ChevronRight,null,tint=muted,modifier=Modifier.size(21.dp))
     }
 }
@@ -32,6 +42,20 @@ import com.friday.wimm.service.Guard
     val notify by app.notifications.collectAsState()
     val page by app.pages.collectAsState()
     val service by app.guard.collectAsState()
+    val listener=remember { ComponentName(this,PaymentNotificationListener::class.java) }
+    val notifyEnabled=remember(resumed,notify) {
+        notify || getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(listener)
+    }
+    val pageEnabled=remember(resumed,page) {
+        val target=ComponentName(this,PaymentAccessibilityService::class.java)
+        page || runCatching {
+            Settings.Secure.getString(contentResolver,Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+                .orEmpty().split(':').any { ComponentName.unflattenFromString(it)==target }
+        }.getOrDefault(false)
+    }
+    LaunchedEffect(resumed,notifyEnabled) {
+        if (notifyEnabled && !notify) runCatching { NotificationListenerService.requestRebind(listener) }
+    }
     val permission = rememberLauncherForActivityResult(RequestPermission()) { if(!it) toast("请在系统设置允许常驻通知") }
     val unrestricted = remember(resumed) { getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName) }
     val visible = remember(resumed,service) {
@@ -48,8 +72,23 @@ import com.friday.wimm.service.Guard
             Text("自动记账",fontWeight=FontWeight.Bold,fontSize=18.sp)
             Text("系统授权范围较广。仅处理微信、支付宝的支付通知和支付页面，不代付，数据留在本机。关闭下方两项系统授权即可停止识别。",
                 color=muted,fontSize=13.sp,lineHeight=20.sp,modifier=Modifier.padding(top=8.dp))
-            Setting("通知使用权",if(notify) "已连接" else "未连接") {open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}
-            Setting("无障碍 · 支付成功页",if(page) "已连接" else "未连接") {open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}
+            Setting("通知使用权",listenerStatus(notify,notifyEnabled)) {
+                val list=Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                if (Build.VERSION.SDK_INT>=30) {
+                    val direct=Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                        .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,listener.flattenToString())
+                    runCatching { startActivity(direct) }.onFailure { open(list) }
+                } else open(list)
+            }
+            Setting("无障碍 · 支付成功页",listenerStatus(page,pageEnabled)) {open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}
+            if (!notify || !page) {
+                if (!notify) Text(if (notifyEnabled) "已请求系统重新连接支付通知。" else "在「通知使用权」中选择逐风记账并允许读取通知。仅允许发送通知还不够。",color=muted,fontSize=13.sp)
+                if (!page) Text(if (pageEnabled) "无障碍已开启，等候系统连接。若持续未连接，可在系统设置中重新开启逐风服务。" else "进入无障碍的「已下载的应用」或「已安装的服务」，选择逐风记账并开启。",color=muted,fontSize=13.sp)
+                if (Build.VERSION.SDK_INT>=33 && (!notifyEnabled || !pageEnabled)) {
+                    Text("若系统提示设置受限，请先确认安装来源可信。可在应用信息右上角菜单查看「允许受限制的设置」，再返回授权。",color=muted,fontSize=13.sp)
+                    OutlinedButton({ open(details) }) { Text("查看逐风应用信息") }
+                }
+            }
             if (Build.VERSION.SDK_INT>=34) {
                 var images by remember { mutableStateOf(app.prefs.getBoolean("qrImages",false)) }
                 Row(verticalAlignment=Alignment.CenterVertically) {

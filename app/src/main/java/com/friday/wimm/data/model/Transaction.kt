@@ -23,6 +23,7 @@ data class Transaction(
     val counted: Boolean = true
 ) {
     val income get() = type == "income"
+    val unknownMerchant get() = merchant.isBlank() || (merchant=="其他" && dataSource in listOf("页面","通知","页面+通知"))
     val day get() = timestamp.take(10)
     fun fields() = listOf(timestamp, money(if (income) amount else -amount), category,
         if (income) "收入" else "支出", note, if (counted) "是" else "否", created, merchant, source, dataSource)

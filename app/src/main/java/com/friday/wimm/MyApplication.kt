@@ -16,7 +16,7 @@ import java.util.concurrent.Executors
 
 internal fun Transaction.paymentFeedback():String? {
     if (income || source !in listOf("微信","支付宝") || dataSource !in listOf("通知","页面","页面+通知")) return null
-    val shop=merchant.trim().replace(Regex("""\s+""")," ").ifBlank { "商家未识别" }
+    val shop=merchant.trim().replace(Regex("""\s+""")," ").ifBlank { "其他" }
     return "$source 已记账 ¥${money(amount)}\n$shop"
 }
 
@@ -97,7 +97,7 @@ class MyApplication : Application() {
             val savedId = if (old == null) db.save(t)
             else {
                 val merged = old.copy(
-                    merchant = old.merchant.ifBlank { t.merchant },
+                    merchant = if (old.unknownMerchant && !t.unknownMerchant) t.merchant else old.merchant,
                     category = if (old.category == "其他") t.category else old.category,
                     dataSource = if (old.dataSource.contains(t.dataSource)) old.dataSource else "页面+通知",
                     transactionNo = old.transactionNo ?: t.transactionNo)
@@ -116,7 +116,7 @@ class MyApplication : Application() {
             })
             if (old == null && !t.income) worker.launch {
                 // A payment notification may arrive before the page supplies the merchant.
-                if (t.merchant.isBlank()) delay(1500)
+                if (t.unknownMerchant) delay(1500)
                 rows.value.firstOrNull { it.id==savedId }?.paymentFeedback()?.let(::feedback)
             }
         } catch (_: Exception) {

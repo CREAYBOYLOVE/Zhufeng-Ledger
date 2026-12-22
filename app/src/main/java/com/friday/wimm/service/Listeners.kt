@@ -85,7 +85,10 @@ internal fun parseResult(pkg:String,body:String,receipt:Boolean,codeResult:Boole
     if (sensitiveText.containsMatchIn(text) || cancelled.containsMatchIn(text)) return null
     if (pkg==WX && codeResult) return parseQrResult(text)
     return when (pkg) {
-        ALI -> parsePayment(ALI,"",text,true)
+        ALI -> {
+            val result=if (codeResult) text.replace("交易成功","支付成功") else text
+            parsePayment(ALI,"",result,true)?.takeUnless { codeResult && it.income }
+        }
         WX -> if (Regex("收款成功|转账成功").containsMatchIn(text) && !isWeChatHistory(text))
             parsePayment(WX,"",text,true) else parseQrResult(text)
         else -> null
@@ -184,7 +187,7 @@ class PaymentAccessibilityService : AccessibilityService() {
             return
         }
         if (pkg==WX && (cls==WX_CODE_ENTRY || cls==WX_FRAGMENT && !scan)) return
-        val codeResult=pkg==WX && cls==WX_CODE_RESULT && scan
+        val codeResult=scan && (pkg==WX && cls==WX_CODE_RESULT || pkg==ALI && alipay.fromCode)
         val monitor=app.monitors.getValue(pkg)
         val cashier=cashierClass.containsMatchIn(cls) || pkg==ALI && cls in aliCashiers
         if (!receipt && !scan && !cashier && !watchText(cls,monitor.active(now))) return
@@ -240,7 +243,7 @@ class PaymentAccessibilityService : AccessibilityService() {
         if (now<pollingUntil) schedule(pkg,if (pollingUntil-now>RESULT_MS) 850 else 420)
         val root = rootInActiveWindow
         if (root==null) {
-            if (scan) readWindow(pkg,now)
+            if (scan && !alipay.fromCode) readWindow(pkg,now)
             return
         }
         if (root.packageName?.toString()!=pkg || root.windowId!=windowId) return
@@ -248,7 +251,7 @@ class PaymentAccessibilityService : AccessibilityService() {
         var visited = 0
         var sensitive = false
         fun collect(n: AccessibilityNodeInfo, depth: Int) {
-            if (n.isPassword) sensitive=true
+            if (n.isPassword || alipay.fromCode && n.isEditable) sensitive=true
             if (++visited > 155 || depth > 20 || n.isEditable || n.isPassword) return
             if (n.isVisibleToUser) (n.text ?: n.contentDescription)?.toString()?.trim()?.takeIf { it.length in 1..180 }?.let(lines::add)
             for (i in 0 until n.childCount) {
@@ -276,9 +279,9 @@ class PaymentAccessibilityService : AccessibilityService() {
             }
             if (progressText.containsMatchIn(body) || (pkg==ALI && alipayBlocked.containsMatchIn(body))) return
         }
-        val result=parseResult(pkg,body,recovering,windowClass==WX_CODE_RESULT)
+        val result=parseResult(pkg,body,recovering,windowClass==WX_CODE_RESULT || alipay.fromCode)
         if (result!=null) accept(pkg,result)
-        else if (scan) readWindow(pkg,now)
+        else if (scan && (!alipay.fromCode || codeResultVisible(body))) readWindow(pkg,now)
     }
     private fun cancelPayment(pkg:String) {
         if (app.monitors.getValue(pkg).stop()) app.trace(pkg,"付款取消或失败")
@@ -298,7 +301,7 @@ class PaymentAccessibilityService : AccessibilityService() {
         val window=resultWindow
         val deadline=resultUntil
         val receipt=recovering
-        val codeResult=windowClass==WX_CODE_RESULT
+        val codeResult=windowClass==WX_CODE_RESULT || alipay.fromCode
         try {
             takeScreenshotOfWindow(window,mainExecutor,object:TakeScreenshotCallback {
                 override fun onFailure(errorCode:Int) { failedImage(pkg,window) }
