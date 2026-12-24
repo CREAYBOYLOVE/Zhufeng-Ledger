@@ -1,12 +1,22 @@
 # 更新日志
 
-## 1.8.6 · 缩小安装包
+## [1.8.6](https://github.com/CREAYBOYLOVE/Zhufeng-Ledger/releases/tag/v1.8.6) · 缩小安装包
+
+[下载 ARM64 手机专用版](https://github.com/CREAYBOYLOVE/Zhufeng-Ledger/releases/download/v1.8.6/Zhufeng-1.8.6-arm64-v8a.apk) · [下载通用版](https://github.com/CREAYBOYLOVE/Zhufeng-Ledger/releases/download/v1.8.6/Zhufeng-1.8.6-universal.apk) · [对比 1.8.5](https://github.com/CREAYBOYLOVE/Zhufeng-Ledger/compare/v1.8.5...v1.8.6)
+
+手机专用版适用于 ARM64，大小为 9.95 MB。通用版兼容 ARM64、ARMv7、x86 和 x86_64，大小为 22.54 MB。相较于 1.8.5 的 88.81 MB，分别减少约 88.8% 和 74.6%。二者功能一致，只需安装一个。
 
 - 发布构建开启 R8 代码优化和资源压缩，移除未使用的库代码和资源，压缩原生识别库。
 - 提供按处理器架构打包的 APK 和通用 APK。保留中文离线识别模型、原有账本格式和系统服务。
 - APK 文件大小与安装后占用的存储空间、运行内存分别计算。安装时系统会解压当前设备需要的原生库。
 
-## 1.8.5 · 其他应用调起支付宝付款
+90 项单元测试通过。模拟器验证了覆盖升级、旧账保留、截图导入与去重、月度和年度图表、双通道连接、后台服务和 CSV 导出。真机验证了 ARM64 版覆盖安装、账本汇总和后台连接状态。尚未逐一进行真实付款测试。
+
+## [1.8.5](https://github.com/CREAYBOYLOVE/Zhufeng-Ledger/releases/tag/v1.8.5) · 其他应用调起支付宝付款
+
+[下载 1.8.5 原版 APK](https://github.com/CREAYBOYLOVE/Zhufeng-Ledger/releases/download/v1.8.5/Zhufeng-1.8.5.apk) · [对比 1.8.4](https://github.com/CREAYBOYLOVE/Zhufeng-Ledger/compare/v1.8.4...v1.8.5)
+
+这是精简前的历史版本。1.8.6 已包含以下改进，可从同签名旧版直接覆盖升级。
 
 - 支持支付宝在原收银台直接显示付款结果的情况。成功提示可读而金额不清时，可在原窗口短时使用已开启的本机图像识别。
 - 支付宝优先读取明确的实付金额，改进充值面值、订单金额、随机立减和繁体金额标签同时出现时的识别。
