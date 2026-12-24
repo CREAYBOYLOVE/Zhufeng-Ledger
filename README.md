@@ -63,7 +63,7 @@ Android 14 及以上设备可分别开启「微信支付 · 本机图像识别�
 ./gradlew testReleaseUnitTest assembleRelease
 ```
 
-Gradle Wrapper 使用 8.13。生成的未签名 APK 位于 `app/build/outputs/apk/release/`。自行构建时请使用自己的签名密钥，签名不同的安装包无法覆盖更新。
+Gradle Wrapper 使用 8.13。生成的未签名 APK 位于 `app/build/outputs/apk/release/`。1.8.6 起，发布构建会移除未引用的代码和资源，并按处理器架构分别打包。64 位 ARM 手机可选 `arm64-v8a`，不确定架构时选 `universal`。两者均内置中文离线识别模型，只需安装一个。自行构建时请使用自己的签名密钥，签名不同的安装包无法覆盖更新。
 
 ## 改动与署名
 
