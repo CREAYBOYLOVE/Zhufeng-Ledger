@@ -108,7 +108,7 @@ internal fun listenerStatus(connected:Boolean,enabled:Boolean)=when {
                         app.prefs.edit().putBoolean("aliImages",on).apply()
                     })
                 }
-                Text("支持付款码、碰一下和扫一扫的付款结果。跳过出码、相机和指纹验证页。图像仅在本机内存中处理。",color=muted,fontSize=13.sp)
+                Text("支持付款码、碰一下、扫一扫和其他应用调起的支付宝付款结果。收银台原页显示成功但金额不清时，短时识别该窗口。跳过出码、相机和验证页，图像仅在本机内存中处理。",color=muted,fontSize=13.sp)
                 if (images && page) {
                     OutlinedButton({
                         app.receiptUntil=SystemClock.elapsedRealtime()+30000

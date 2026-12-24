@@ -1,5 +1,11 @@
 # 更新日志
 
+## 1.8.5 · 其他应用调起支付宝付款
+
+- 支持支付宝在原收银台直接显示付款结果的情况。成功提示可读而金额不清时，可在原窗口短时使用已开启的本机图像识别。
+- 支付宝优先读取明确的实付金额，改进充值面值、订单金额、随机立减和繁体金额标签同时出现时的识别。
+- 自动记账诊断新增「收银台已显示成功，核对实付金额」，方便区分未看到付款结果和未读到金额。
+
 ## [1.8.4](https://github.com/CREAYBOYLOVE/Zhufeng-Ledger/releases/tag/v1.8.4) · 微信优惠按实付记账
 
 [下载 1.8.4 APK](https://github.com/CREAYBOYLOVE/Zhufeng-Ledger/releases/download/v1.8.4/Zhufeng-1.8.4.apk) · [对比 1.8.2 以来的代码改动](https://github.com/CREAYBOYLOVE/Zhufeng-Ledger/compare/v1.8.2...v1.8.4)

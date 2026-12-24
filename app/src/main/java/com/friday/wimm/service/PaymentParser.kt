@@ -19,12 +19,13 @@ private val amounts = listOf(
 )
 private val secondaryAmount = Regex("""(?:可用余额|账户余额|余额[：:]|已优惠|优惠券|立减|原价|广告)[^，,。\n；;]*""")
 internal val splitPrice=Regex("""(?<=\d)\s*\.\s*(?=\d{2}(?:元|\s|$))""")
-private val wechatActual = Regex("""(?:实付款?|实际(?:支付|付款|扣款)|优惠后(?:支付|付款)?)(?:金额)?[：:\s¥￥]*$number(?=元|[\s，,。；;）)]|$)""")
-private val wechatAmounts = listOf(wechatActual) + amounts
+internal val amountLabel=Regex("""(订单|商品|支付|付款|实付|优惠|扣款)金[颜額]""")
+private val actualPaid = Regex("""(?:实付款?|实际(?:支付|付款|扣款)|优惠后(?:支付|付款)?)(?:金额)?[：:\s¥￥]*$number(?=元|[\s，,。；;）)]|$)""")
+private val expenseAmounts = listOf(actualPaid) + amounts
 // Remove only the labelled price, even when the next field shares the same line.
-internal val wechatBreakdown = Regex(
+internal val priceBreakdown = Regex(
     """(?:订单原价|原价|订单金额|订单总额|商品金额|商品总额|应付金额|优惠前金额|""" +
-    """(?:微信支付|微信|商家|商户|银行|支付|已|共|总)?(?:优惠券|优惠合计|优惠|立减金|立减|满减|代金券|折扣|券)|""" +
+    """(?:支付宝随机|随机|微信支付|微信|商家|商户|银行|支付|已|共|总)?(?:优惠券|优惠合计|优惠|立减金|立减|满减|代金券|折扣|券)|""" +
     """红包抵扣|抵扣|减免|满\s*\d+(?:\.\d+)?元?\s*减)(?:抵扣)?(?:金额)?[：:\s¥￥−－-]*$number[ \t]*元?"""
 )
 private val notShop=Regex("其他|未知|未知商家|商家未识别|未识别|商家|商户|商家名称|收款方|完成|实付|实付金额|花呗|蚂蚁森林|现金红包|付款方式|支付方式|支付成功|付款成功|[\\s*＊—-]+|[¥￥]?[0-9.,]+元?")
@@ -47,7 +48,7 @@ fun parsePayment(pkg: String, title: String, body: String, page: Boolean = false
         pkg==WX && !page -> body.replace("支付完成","支付成功")
         pkg!=ALI -> body
         page -> alipayPageText(body) ?: return null
-        else -> body.replace("支付完成","支付成功").replace("付款完成","付款成功")
+        else -> alipayPrices(body).replace("支付完成","支付成功").replace("付款完成","付款成功")
     }
     val heading=if (pkg==ALI) title.replace("支付完成","支付成功").replace("付款完成","付款成功") else title
     val text = "$heading\n$content".trim().replace(Regex("""(?<=\d)[,，](?=\d{3}(?:\D|$))"""), "")
@@ -55,10 +56,9 @@ fun parsePayment(pkg: String, title: String, body: String, page: Boolean = false
     val income = incoming.containsMatchIn(text)
     if (!income && !outgoing.containsMatchIn(text)) return null
     if (income && outgoing.containsMatchIn(text) && !text.contains("退款")) return null
-    val wechatExpense = pkg == WX && !income
-    val detail = if (wechatExpense) wechatBreakdown.replace(text, "\n") else text
+    val detail = if (income) text else priceBreakdown.replace(text, "\n")
     val usable = secondaryAmount.replace(detail, "")
-    val rules = if (wechatExpense) wechatAmounts else amounts
+    val rules = if (income) amounts else expenseAmounts
     val candidates = rules.asSequence().map { re ->
         re.findAll(usable).map { m ->
             m.groupValues.drop(1).first { it.isNotBlank() }.toBigDecimal().movePointRight(2).longValueExact()
@@ -66,7 +66,7 @@ fun parsePayment(pkg: String, title: String, body: String, page: Boolean = false
     }.firstOrNull { it.isNotEmpty() } ?: return null
     val cents = candidates.singleOrNull() ?: return null
     if (cents <= 0) return null
-    val shopText = if (wechatExpense) wechatActual.replace(detail, "\n") else text
+    val shopText = if (income) text else actualPaid.replace(detail, "\n")
     val explicit = names.firstNotNullOfOrNull { it.find(shopText)?.groupValues?.get(1) }
         ?.substringBefore("  ")?.replace(Regex("""\s+(?:付款方式|支付方式|金额|订单号|商品|实付|交易时间|\d+\.\d+元).*"""),"")?.trim()
     val recipient = if (page && pkg==ALI) Regex("""(?m)^付给[：: \t]*([^\n¥￥]{1,45})$""").find(text)?.groupValues?.get(1) else null
